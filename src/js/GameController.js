@@ -14,6 +14,7 @@ export default class GameController {
     this.stateService = stateService;
     this.boardSize = this.gamePlay.boardSize;
     this.positionedCharacters = [];
+    this.selectedCharacter = null;
   }
 
   init() {
@@ -45,7 +46,11 @@ export default class GameController {
       );
     });
 
-    this.gamePlay.redrawPositions(this.positionedCharacters)
+    this.gamePlay.redrawPositions(this.positionedCharacters);
+
+    this.gamePlay.addCellEnterListener(this.onCellEnter);
+    this.gamePlay.addCellLeaveListener(this.onCellLeave);
+    this.gamePlay.addCellClickListener(this.onCellClick);
 
     // TODO: add event listeners to gamePlay events
     // TODO: load saved stated from stateService
@@ -65,15 +70,53 @@ export default class GameController {
     return positions;
   }
 
-  onCellClick(index) {
-    // TODO: react to click
-  }
+  onCellClick = (index) => {
+    const characterInCell = this.positionedCharacters.find(
+      (p) => p.position === index,
+    );
+    const playerTypes = ["bowman", "swordsman", "magician"];
 
-  onCellEnter(index) {
-    // TODO: react to mouse enter
-  }
+    if (
+      !characterInCell ||
+      !playerTypes.includes(characterInCell.character.type)
+    ) {
+      return;
+    }
 
-  onCellLeave(index) {
-    // TODO: react to mouse leave
-  }
+    if (this.selectedCharacter && this.selectedCharacter.position === index) {
+      return;
+    }
+
+    if (this.selectedCharacter) {
+      this.gamePlay.deselectCell(this.selectedCharacter.position);
+    }
+
+    this.selectedCharacter = characterInCell;
+    this.gamePlay.selectCell(index);
+  };
+
+  onCellEnter = (index) => {
+    const characterInCell = this.positionedCharacters.find(
+      (p) => p.position === index,
+    );
+    if (characterInCell) {
+      const level = characterInCell.character.level;
+      const attack = characterInCell.character.attack;
+      const defense = characterInCell.character.defense;
+      const health = characterInCell.character.health;
+      const charTooltip = `\u{1F396} ${level} \u{2694} ${attack} \u{1F6E1} ${defense} \u{2764} ${health}`;
+
+      this.gamePlay.showCellTooltip(charTooltip, index);
+    }
+    if (this.selectedCharacter && this.selectedCharacter.position === index) {
+      this.gamePlay.selectCell(index);
+    }
+  };
+
+  onCellLeave = (index) => {
+    this.gamePlay.hideCellTooltip(index);
+    if (this.selectedCharacter && this.selectedCharacter.position === index) {
+      this.gamePlay.selectCell(index);
+    }
+  };
 }
