@@ -1,4 +1,5 @@
 import themes from "./themes";
+import cursors from "./cursors";
 import PositionedCharacter from "./PositionedCharacter";
 import Bowman from "./characters/Bowman";
 import Magician from "./characters/Magician";
@@ -9,12 +10,12 @@ import Vampire from "./characters/Vampire";
 import { generateTeam } from "./generators";
 import GameState from "./GameState";
 import GamePlay from "./GamePlay";
+import { canMove, canAttack } from "./utils";
 
 export default class GameController {
   constructor(gamePlay, stateService) {
     this.gamePlay = gamePlay;
     this.stateService = stateService;
-    this.selectedCharacter = null;
     this.gameState = new GameState();
   }
 
@@ -52,9 +53,6 @@ export default class GameController {
     this.gamePlay.addCellEnterListener(this.onCellEnter);
     this.gamePlay.addCellLeaveListener(this.onCellLeave);
     this.gamePlay.addCellClickListener(this.onCellClick);
-
-    // TODO: add event listeners to gamePlay events
-    // TODO: load saved stated from stateService
   }
 
   getStartPositiones(side) {
@@ -77,13 +75,7 @@ export default class GameController {
     );
 
     if (characterInCell) {
-      const hero = characterInCell.character;
-
-      if (
-        hero instanceof Swordsman ||
-        hero instanceof Bowman ||
-        hero instanceof Magician
-      ) {
+      if (this.isPlayerHero(characterInCell.character)) {
         if (index === this.gameState.selectedCellIndex) {
           return;
         }
@@ -96,41 +88,90 @@ export default class GameController {
         GamePlay.showError("Это персонаж противника! Выберите своего героя.");
       }
     }
-
-    //     if (this.selectedCharacter && this.selectedCharacter.position === index) {
-    //       return;
-    //     }
-
-    //     if (this.selectedCharacter) {
-    //       this.gamePlay.deselectCell(this.selectedCharacter.position);
-    //     }
-
-    //     this.selectedCharacter = characterInCell;
-    //     this.gamePlay.selectCell(index);
   };
 
   onCellEnter = (index) => {
     const characterInCell = this.positionedCharacters.find(
       (p) => p.position === index,
     );
-    if (characterInCell) {
-      const level = characterInCell.character.level;
-      const attack = characterInCell.character.attack;
-      const defense = characterInCell.character.defense;
-      const health = characterInCell.character.health;
+    // 1. Показываем тултип, если в клетке кто-то есть (уже работает)
+    if (characterInCell !== undefined) {
+      const { level, attack, defense, health } = characterInCell.character;
       const charTooltip = `\u{1F396} ${level} \u{2694} ${attack} \u{1F6E1} ${defense} \u{2764} ${health}`;
-
       this.gamePlay.showCellTooltip(charTooltip, index);
     }
-    if (this.selectedCharacter && this.selectedCharacter.position === index) {
-      this.gamePlay.selectCell(index);
+    // 2. Ситуация: НИКТО НЕ ВЫБРАН (уже работает)
+    if (this.gameState.selectedCellIndex === null) {
+      if (characterInCell !== undefined) {
+        if (this.isPlayerHero(characterInCell.character)) {
+          this.gamePlay.setCursor(cursors.pointer);
+        } else {
+          this.gamePlay.setCursor(cursors.notallowed);
+        }
+      } else {
+        this.gamePlay.setCursor(cursors.auto);
+      }
+    }
+    // 3. Ситуация: ПЕРСОНАЖ ИГРОКА УЖЕ ВЫБРАН (this.gameState.selectedCellIndex !== null)
+    if (this.gameState.selectedCellIndex !== null) {
+      const selectedHeroPositioned = this.positionedCharacters.find(
+        (p) => p.position === this.gameState.selectedCellIndex,
+      );
+      const { moveRange, attackRange } = selectedHeroPositioned.character;
+      const boardSize = this.gamePlay.boardSize;
+
+      // Сценарий А: Мы навели мышь на ДРУГОГО СВОЕГО персонажа
+      if (
+        characterInCell !== undefined &&
+        this.isPlayerHero(characterInCell.character)
+      ) {
+        this.gamePlay.setCursor(cursors.pointer);
+        return;
+      }
+
+      // Сценарий Б: Навели мышь на ВРАГА
+      if (characterInCell !== undefined) {
+        if (
+          canAttack(
+            this.gameState.selectedCellIndex,
+            index,
+            attackRange,
+            boardSize,
+          )
+        ) {
+          this.gamePlay.selectCell(index, "red");
+          this.gamePlay.setCursor(cursors.crosshair);
+        } else {
+          this.gamePlay.setCursor(cursors.notallowed);
+        }
+        return;
+      }
+
+      // Сценарий В: Навели мышь на ПУСТУЮ КЛЕТКУ
+      if (
+        canMove(this.gameState.selectedCellIndex, index, moveRange, boardSize)
+      ) {
+        this.gamePlay.selectCell(index, "green");
+        this.gamePlay.setCursor(cursors.pointer);
+      } else {
+        this.gamePlay.setCursor(cursors.notallowed);
+      }
     }
   };
 
   onCellLeave = (index) => {
     this.gamePlay.hideCellTooltip(index);
-    if (this.selectedCharacter && this.selectedCharacter.position === index) {
-      this.gamePlay.selectCell(index);
+    if (index !== this.gameState.selectedCellIndex) {
+      this.gamePlay.deselectCell(index);
     }
   };
+
+  isPlayerHero(character) {
+    return (
+      character &&
+      (character instanceof Bowman ||
+        character instanceof Swordsman ||
+        character instanceof Magician)
+    );
+  }
 }

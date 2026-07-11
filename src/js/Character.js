@@ -19,6 +19,8 @@ export default class Character {
     this.defence = 0;
     this.health = 50;
     this.type = type;
+    this.moveRange = 0;
+    this.attackRange = 0;
 
     if (new.target === Character)
       throw new Error(

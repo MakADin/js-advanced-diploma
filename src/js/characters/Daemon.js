@@ -5,5 +5,7 @@ export default class Daemon extends Character{
     super(level, "daemon");
     this.attack = 10;
     this.defence = 10;
+    this.moveRange = 1;
+    this.attackRange = 4;
   }
 }

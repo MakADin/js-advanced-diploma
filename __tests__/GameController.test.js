@@ -18,6 +18,7 @@ jest.spyOn(GamePlay.prototype, "showCellTooltip").mockImplementation(() => {});
 jest.spyOn(GamePlay.prototype, "hideCellTooltip").mockImplementation(() => {});
 jest.spyOn(GamePlay.prototype, "selectCell").mockImplementation(() => {});
 jest.spyOn(GamePlay.prototype, "deselectCell").mockImplementation(() => {});
+jest.spyOn(GamePlay.prototype, "setCursor").mockImplementation(() => {});
 
 describe("Проверка выбора персонажа и кликов в GameController", () => {
   let gamePlayMock;
@@ -27,6 +28,7 @@ describe("Проверка выбора персонажа и кликов в Ga
   beforeEach(() => {
     jest.clearAllMocks();
     gamePlayMock = new GamePlay();
+    jest.spyOn(gamePlayMock, "showCellTooltip").mockImplementation(() => {});
     controller = new GameController(gamePlayMock, {});
     showErrorSpy = jest
       .spyOn(GamePlay, "showError")
@@ -36,6 +38,7 @@ describe("Проверка выбора персонажа и кликов в Ga
   afterEach(() => {
     showErrorSpy.mockClear();
   });
+
   test("Успешно выделаем героя игрока при клике", () => {
     const playerHero = new PositionedCharacter(new Bowman(1), 10);
     controller.positionedCharacters = [playerHero];

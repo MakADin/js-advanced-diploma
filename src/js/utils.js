@@ -39,6 +39,39 @@ export function calcTileType(index, boardSize) {
   return "center";
 }
 
+export function getCoordinates(index, boardSize) {
+  return {
+    x: index % boardSize,
+    y: Math.floor(index / boardSize),
+  };
+}
+
+export function canMove(startIndex, targetIndex, maxRange, boardSize) {
+  if (startIndex === targetIndex) return false;
+
+  const start = getCoordinates(startIndex, boardSize);
+  const target = getCoordinates(targetIndex, boardSize);
+
+  const dX = Math.abs(start.x - target.x);
+  const dY = Math.abs(start.y - target.y);
+
+  const isValidDirection = dX === 0 || dY === 0 || dX === dY;
+
+  return isValidDirection && dX <= maxRange && dY <= maxRange;
+}
+
+export function canAttack(startIndex, targetIndex, maxRange, boardSize) {
+  if (startIndex === targetIndex) return false;
+
+  const start = getCoordinates(startIndex, boardSize);
+  const target = getCoordinates(targetIndex, boardSize);
+
+  const dX = Math.abs(start.x - target.x);
+  const dY = Math.abs(start.y - target.y);
+
+  return dX <= maxRange && dY <= maxRange;
+}
+
 export function calcHealthLevel(health) {
   if (health < 15) {
     return "critical";
