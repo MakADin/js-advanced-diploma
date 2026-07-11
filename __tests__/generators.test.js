@@ -1,4 +1,4 @@
-import { characterGenerator, generateTeam } from "../src/js/generators";
+import { characterGenerator } from "../src/js/generators";
 import Bowman from "../src/js/characters/Bowman";
 import Swordsman from "../src/js/characters/Swordsman";
 

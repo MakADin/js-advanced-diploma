@@ -7,14 +7,15 @@ import Daemon from "./characters/Daemon";
 import Undead from "./characters/Undead";
 import Vampire from "./characters/Vampire";
 import { generateTeam } from "./generators";
+import GameState from "./GameState";
+import GamePlay from "./GamePlay";
 
 export default class GameController {
   constructor(gamePlay, stateService) {
     this.gamePlay = gamePlay;
     this.stateService = stateService;
-    this.boardSize = this.gamePlay.boardSize;
-    this.positionedCharacters = [];
     this.selectedCharacter = null;
+    this.gameState = new GameState();
   }
 
   init() {
@@ -58,7 +59,7 @@ export default class GameController {
 
   getStartPositiones(side) {
     const positions = [];
-    const size = this.boardSize;
+    const size = this.gamePlay.boardSize;
 
     for (let i = 0; i < size * size; i += 8) {
       if (side === "player") {
@@ -74,25 +75,38 @@ export default class GameController {
     const characterInCell = this.positionedCharacters.find(
       (p) => p.position === index,
     );
-    const playerTypes = ["bowman", "swordsman", "magician"];
 
-    if (
-      !characterInCell ||
-      !playerTypes.includes(characterInCell.character.type)
-    ) {
-      return;
+    if (characterInCell) {
+      const hero = characterInCell.character;
+
+      if (
+        hero instanceof Swordsman ||
+        hero instanceof Bowman ||
+        hero instanceof Magician
+      ) {
+        if (index === this.gameState.selectedCellIndex) {
+          return;
+        }
+        if (this.gameState.selectedCellIndex !== null) {
+          this.gamePlay.deselectCell(this.gameState.selectedCellIndex);
+        }
+        this.gamePlay.selectCell(index);
+        this.gameState.selectedCellIndex = index;
+      } else {
+        GamePlay.showError("Это персонаж противника! Выберите своего героя.");
+      }
     }
 
-    if (this.selectedCharacter && this.selectedCharacter.position === index) {
-      return;
-    }
+    //     if (this.selectedCharacter && this.selectedCharacter.position === index) {
+    //       return;
+    //     }
 
-    if (this.selectedCharacter) {
-      this.gamePlay.deselectCell(this.selectedCharacter.position);
-    }
+    //     if (this.selectedCharacter) {
+    //       this.gamePlay.deselectCell(this.selectedCharacter.position);
+    //     }
 
-    this.selectedCharacter = characterInCell;
-    this.gamePlay.selectCell(index);
+    //     this.selectedCharacter = characterInCell;
+    //     this.gamePlay.selectCell(index);
   };
 
   onCellEnter = (index) => {
