@@ -77,7 +77,7 @@ describe("Проверка выбора персонажа и кликов в Ga
 
   test("Должен показывать подсказку при наведении на персонажа", () => {
     const hero = {
-      character: { level: 1, attack: 10, defense: 40, health: 50 },
+      character: { level: 1, attack: 10, defence: 40, health: 50 },
       position: 3,
     };
     controller.positionedCharacters = [hero];

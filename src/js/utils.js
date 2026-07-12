@@ -83,3 +83,104 @@ export function calcHealthLevel(health) {
 
   return "high";
 }
+
+export function findBestAttack(computerTeam, playerTeam, boardSize) {
+  let bestAttack = null;
+  for (const enemy of computerTeam) {
+    for (const hero of playerTeam) {
+      if (
+        canAttack(
+          enemy.position,
+          hero.position,
+          enemy.character.attackRange,
+          boardSize,
+        )
+      ) {
+        if (
+          !bestAttack ||
+          hero.character.health < bestAttack.target.character.health
+        ) {
+          bestAttack = {
+            attacker: enemy,
+            target: hero,
+          };
+        }
+      }
+    }
+  }
+  return bestAttack;
+}
+
+export function findBestMove(
+  computerTeam,
+  playerTeam,
+  positionedCharacters,
+  boardSize,
+) {
+  if (computerTeam.length === 0 || playerTeam.length === 0) return null;
+
+  const activeEnemy =
+    computerTeam[0];
+
+  let targetHero = playerTeam[0];
+  let minDistance = Infinity;
+
+  playerTeam.forEach((hero) => {
+    const dist = Math.abs(activeEnemy.position - hero.position);
+    if (dist < minDistance) {
+      minDistance = dist;
+      targetHero = hero;
+    }
+  });
+
+  let bestMoveCell = null;
+  let minDistanceAfterMove = Infinity;
+
+  for (let cell = 0; cell < boardSize * boardSize; cell++) {
+    const isCellBusy = positionedCharacters.some((p) => p.position === cell);
+
+    if (
+      !isCellBusy &&
+      canMove(
+        activeEnemy.position,
+        cell,
+        activeEnemy.character.moveRange,
+        boardSize,
+      )
+    ) {
+      const distance = Math.abs(cell - targetHero.position);
+      if (distance < minDistanceAfterMove) {
+        minDistanceAfterMove = distance;
+        bestMoveCell = cell;
+      }
+    }
+  }
+
+  if (bestMoveCell !== null) {
+    return {
+      positionedCharacter: activeEnemy,
+      targetPosition: bestMoveCell,
+    };
+  }
+  return null;
+}
+export function calculateDamage(attacker, target) {
+  const damage = Math.max(
+    attacker.attack - target.defence,
+    attacker.attack * 0.1,
+  );
+  return Math.round(damage);
+}
+
+export function getStartPositiones(side, boardSize) {
+  const positions = [];
+
+  for (let i = 0; i < boardSize * boardSize; i += boardSize) {
+    if (side === "player") {
+      positions.push(i, i + 1);
+    } else if (side === "enemy") {
+      positions.push(i + boardSize - 2, i + boardSize - 1);
+    }
+  }
+  return positions;
+}

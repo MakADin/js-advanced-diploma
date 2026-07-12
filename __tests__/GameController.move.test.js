@@ -55,7 +55,7 @@ describe("GameController: Тестирование логики физическ
     expect(controller.gameState.selectedCellIndex).toBeNull();
     expect(controller.gameState.turn).toBe("computer");
 
-    expect(gamePlayMock.deselectCell).toHaveBeenCalledWith(0); // Старое выделение убрано
+    expect(gamePlayMock.deselectCell).toHaveBeenCalledWith(0);
     expect(gamePlayMock.redrawPositions).toHaveBeenCalledWith(
       controller.positionedCharacters,
     );
