@@ -22,6 +22,7 @@ export default class GameController {
   init() {
     this.gamePlay.drawUi(themes.prairie);
     this.positionedCharacters = [];
+    this.selectedCaracter = null;
 
     const playerTypes = [Bowman, Swordsman, Magician];
     const enemyTypes = [Daemon, Undead, Vampire];
@@ -73,7 +74,6 @@ export default class GameController {
     const characterInCell = this.positionedCharacters.find(
       (p) => p.position === index,
     );
-
     if (characterInCell) {
       if (this.isPlayerHero(characterInCell.character)) {
         if (index === this.gameState.selectedCellIndex) {
@@ -87,6 +87,22 @@ export default class GameController {
       } else {
         GamePlay.showError("Это персонаж противника! Выберите своего героя.");
       }
+    } else if (this.gameState.selectedCellIndex !== null) {
+      const fromIndex = this.gameState.selectedCellIndex;
+      const activeCharacter = this.positionedCharacters.find(
+        (p) => p.position === fromIndex,
+      );
+      const { moveRange } = activeCharacter.character;
+
+      if (canMove(fromIndex, index, moveRange, this.gamePlay.boardSize)) {
+        this.gamePlay.deselectCell(fromIndex);
+        activeCharacter.position = index;
+        this.gameState.selectedCellIndex = null;
+        this.gamePlay.redrawPositions(this.positionedCharacters);
+        this.gameState.turn = "computer";
+      } else {
+        GamePlay.showError("Сюда переместиться нельзя! Превышен радиус хода.");
+      }
     }
   };
 
@@ -94,13 +110,13 @@ export default class GameController {
     const characterInCell = this.positionedCharacters.find(
       (p) => p.position === index,
     );
-    // 1. Показываем тултип, если в клетке кто-то есть (уже работает)
+    // 1. Показываем тултип, если в клетке кто-то есть
     if (characterInCell !== undefined) {
       const { level, attack, defense, health } = characterInCell.character;
       const charTooltip = `\u{1F396} ${level} \u{2694} ${attack} \u{1F6E1} ${defense} \u{2764} ${health}`;
       this.gamePlay.showCellTooltip(charTooltip, index);
     }
-    // 2. Ситуация: НИКТО НЕ ВЫБРАН (уже работает)
+    // 2. Ситуация: НИКТО НЕ ВЫБРАН
     if (this.gameState.selectedCellIndex === null) {
       if (characterInCell !== undefined) {
         if (this.isPlayerHero(characterInCell.character)) {
@@ -112,7 +128,7 @@ export default class GameController {
         this.gamePlay.setCursor(cursors.auto);
       }
     }
-    // 3. Ситуация: ПЕРСОНАЖ ИГРОКА УЖЕ ВЫБРАН (this.gameState.selectedCellIndex !== null)
+    // 3. Ситуация: ПЕРСОНАЖ ИГРОКА УЖЕ ВЫБРАН
     if (this.gameState.selectedCellIndex !== null) {
       const selectedHeroPositioned = this.positionedCharacters.find(
         (p) => p.position === this.gameState.selectedCellIndex,

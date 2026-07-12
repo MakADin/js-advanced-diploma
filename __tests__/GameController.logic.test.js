@@ -46,7 +46,6 @@ describe("Проверка особенностей движения и атак
     test("должен атаковать в радиусе 2 клеток", () => {
       expect(canAttack(0, 10, bowman.attackRange, boardSize)).toBe(true);
       expect(canAttack(0, 3, bowman.attackRange, boardSize)).toBe(false);
-
     });
   });
 
@@ -64,7 +63,6 @@ describe("Проверка особенностей движения и атак
     test("должен атаковать на дальнее расстояние до 4 клеток", () => {
       expect(canAttack(0, 4, magician.attackRange, boardSize)).toBe(true);
       expect(canAttack(0, 5, magician.attackRange, boardSize)).toBe(false);
-
     });
   });
 });
