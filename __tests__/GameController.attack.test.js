@@ -59,16 +59,19 @@ describe("GameController: Тестирование логики атаки пе�
     const positionedTarget = new PositionedCharacter(targetHero, 1);
 
     controller.positionedCharacters = [positionedAttacker, positionedTarget];
-
     controller.gameState.selectedCellIndex = 0;
     controller.gameState.turn = "player";
-
     const expectedDamage = 15;
+    const computerTurnSpy = jest
+      .spyOn(controller, "executeComputerTurn")
+      .mockImplementation(() => Promise.resolve());
     await controller.onCellClick(1);
 
     expect(gamePlayMock.showDamage).toHaveBeenCalledWith(1, expectedDamage);
-    expect(targetHero.health).toBe(35);
     expect(controller.gameState.turn).toBe("computer");
+    expect(targetHero.health).toBe(35);
     expect(controller.gameState.selectedCellIndex).toBeNull();
+
+    computerTurnSpy.mockRestore();
   });
 });

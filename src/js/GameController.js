@@ -30,8 +30,88 @@ export default class GameController {
   }
 
   init() {
+    this.gamePlay.addNewGameListener(this.onNewGame.bind(this));
+    this.gamePlay.addSaveGameListener(this.onSaveGame.bind(this));
+    this.gamePlay.addLoadGameListener(this.onLoadGame.bind(this));
+
+    this.onNewGame();
+  }
+
+  onNewGame() {
+    const previousMaxScore = this.gameState ? this.gameState.maxScores : 0;
+    this.gameState = new GameState();
+    this.gameState.maxScores = previousMaxScore;
     this.currentLevel = 1;
     this.startLevel();
+  }
+
+  onSaveGame() {
+    const stateObject = GameState.pack(this);
+
+    this.stateService.save(stateObject);
+
+    GamePlay.showMessage("Игра успешно сохранена!");
+  }
+
+  onLoadGame() {
+    try {
+      const rawState = this.stateService.load();
+
+      if (!rawState) {
+        GamePlay.showError("Сохранений не найдено!");
+        return;
+      }
+
+      const loadedState = GameState.from(rawState);
+
+      // 3. Восстанавливаем простые свойства в контроллере
+      this.currentLevel = loadedState.currentLevel;
+      this.gameState.turn = loadedState.turn;
+      this.gameState.selectedCellIndex = loadedState.selectedCellIndex;
+      this.gameState.scores = loadedState.scores;
+      this.gameState.maxScores = loadedState.maxScores;
+
+      this.positionedCharacters = loadedState.positionedCharacters.map(
+        (charData) => {
+          const character = charData.character;
+          let restoredChar;
+
+          if (character.type === "bowman")
+            restoredChar = new Bowman(character.level);
+          else if (character.type === "swordsman")
+            restoredChar = new Swordsman(character.level);
+          else if (character.type === "magician")
+            restoredChar = new Magician(character.level);
+          else if (character.type === "vampire")
+            restoredChar = new Vampire(character.level);
+          else if (character.type === "undead")
+            restoredChar = new Undead(character.level);
+          else if (character.type === "daemon")
+            restoredChar = new Daemon(character.level);
+
+          restoredChar.health = character.health;
+          restoredChar.attack = character.attack;
+          restoredChar.defence = character.defence;
+
+          return new PositionedCharacter(restoredChar, charData.position);
+        },
+      );
+
+      const themeKey =
+        this.levelThemes[(this.currentLevel - 1) % this.levelThemes.length];
+      this.gamePlay.drawUi(themes[themeKey]);
+      this.gamePlay.redrawPositions(this.positionedCharacters);
+
+      if (this.gameState.selectedCellIndex !== null) {
+        this.gamePlay.selectCell(this.gameState.selectedCellIndex);
+      }
+
+      GamePlay.showMessage("Игра успешно загружена!");
+    } catch (error) {
+      GamePlay.showError(
+        "Не удалось загрузить игру: файл сохранения поврежден!",
+      );
+    }
   }
 
   startLevel() {
@@ -48,18 +128,34 @@ export default class GameController {
       this.gamePlay.boardSize,
     );
 
-    this.positionedCharacters = [];
+    if (this.currentLevel === 1) {
+      this.positionedCharacters = [];
+      const playerTeam = generateTeam([Bowman, Swordsman, Magician], 1, 3);
+      this.spawnTeam(playerTeam.characters, playerPositiones);
+    } else {
+      this.positionedCharacters.forEach((positionedHero) => {
+        positionedHero.character.levelUp();
+        const randomIndex = Math.floor(Math.random() * playerPositiones.length);
+        positionedHero.position = playerPositiones.splice(randomIndex, 1)[0];
+      });
+    }
 
-    const playerTeam = generateTeam([Bowman, Swordsman, Magician], 1, 3);
-    const enemyTeam = generateTeam([Daemon, Undead, Vampire], 1, 3);
-
-    this.spawnTeam(playerTeam.characters, playerPositiones);
+    const enemyTeam = generateTeam(
+      [Daemon, Undead, Vampire],
+      this.currentLevel,
+      3,
+    );
     this.spawnTeam(enemyTeam.characters, enemyPositiones);
 
+    this.gameState.selectedCellIndex = null;
+    this.gameState.turn = "player";
     this.gamePlay.redrawPositions(this.positionedCharacters);
-    this.gamePlay.addCellEnterListener(this.onCellEnter);
-    this.gamePlay.addCellLeaveListener(this.onCellLeave);
-    this.gamePlay.addCellClickListener(this.onCellClick);
+
+    if (this.currentLevel === 1) {
+      this.gamePlay.addCellEnterListener(this.onCellEnter);
+      this.gamePlay.addCellLeaveListener(this.onCellLeave);
+      this.gamePlay.addCellClickListener(this.onCellClick);
+    }
   }
 
   spawnTeam(characters, avaliablePositions) {
@@ -72,8 +168,35 @@ export default class GameController {
     });
   }
 
+  nextLevel() {
+    const roundScores = this.positionedCharacters.reduce(
+      (sum, p) => sum + p.character.health,
+      0,
+    );
+    this.gameState.scores = roundScores;
+    if (this.gameState.scores > this.gameState.maxScores) {
+      this.gameState.maxScores = this.gameState.scores;
+    }
+
+    this.currentLevel += 1;
+    if (this.currentLevel > 4) {
+      GamePlay.showMessage(
+        `Поздравляем! Вы прошли все уровни!\n Вы набрали ${this.gameState.scores} очков.\n Рекорд: ${this.gameState.maxScores}`,
+      );
+      this.gameState.turn = "none";
+      return;
+    }
+    GamePlay.showMessage(
+      `Уровень пройден!\n 
+      Переход на уровень ${this.currentLevel}\n 
+      Набрано очков: ${this.gameState.scores}`,
+    );
+    this.startLevel();
+  }
+
   onCellClick = async (index) => {
-    if (this.gameState.turn === "computer") return;
+    if (this.gameState.turn === "computer" || this.gameState.turn === "none")
+      return;
 
     const characterInCell = this.positionedCharacters.find(
       (p) => p.position === index,
@@ -127,6 +250,15 @@ export default class GameController {
             );
           }
 
+          const enemyTeam = this.positionedCharacters.filter(
+            (p) => !this.isPlayerHero(p.character),
+          );
+          if (enemyTeam.length === 0) {
+            this.gamePlay.deselectCell(fromIndex);
+            this.nextLevel();
+            return;
+          }
+
           this.handleActionEnd(fromIndex);
         } else {
           GamePlay.showError("Враг слишком далеко для атаки!");
@@ -165,7 +297,17 @@ export default class GameController {
       this.isPlayerHero(p.character),
     );
 
-    if (computerTeam.length === 0 || playerTeam.length === 0) return;
+    if (computerTeam.length === 0 || playerTeam.length === 0) {
+      if (computerTeam.length === 0) {
+        this.nextLevel();
+      } else if (playerTeam.length === 0) {
+        GamePlay.showMessage(
+          `Игра окончена! Ваша команда полностью уничтожена. Очков набрано: ${this.gameState.scores}`,
+        );
+        this.gameState.turn = "none";
+      }
+      return;
+    }
 
     const bestAttack = findBestAttack(computerTeam, playerTeam, boardSize);
 
@@ -185,6 +327,17 @@ export default class GameController {
         this.positionedCharacters = this.positionedCharacters.filter(
           (p) => p.position !== target.position,
         );
+
+        const updatedPlayerTeam = this.positionedCharacters.filter((p) =>
+          this.isPlayerHero(p.character),
+        );
+        if (updatedPlayerTeam === 0) {
+          GamePlay.showMessage(
+            `Игра окончена! Ваша команда полностью уничтожена. Очков набрано: ${this.gameState.scores}`,
+          );
+          this.gameState.turn = "none"; // Намертво блокируем игровое поле
+          return;
+        }
       }
 
       this.endComputerTurn();
@@ -212,6 +365,8 @@ export default class GameController {
   }
 
   onCellEnter = (index) => {
+    if (this.gameState.turn === "computer" || this.gameState.turn === "none")
+      return;
     const characterInCell = this.positionedCharacters.find(
       (p) => p.position === index,
     );
