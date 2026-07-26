@@ -1,18 +1,33 @@
-/**
- * Класс, представляющий персонажей команды
- *
- * @todo Самостоятельно продумайте хранение персонажей в классе
- * Например
- * @example
- * ```js
- * const characters = [new Swordsman(2), new Bowman(1)]
- * const team = new Team(characters);
- *
- * team.characters // [swordsman, bowman]
- * ```
- * */
 export default class Team {
-  constructor(characters) {
-    this.characters = characters;
+  constructor(characters = []) {
+    this.members = new Set();
+
+    if (Array.isArray(characters)) {
+      characters.forEach((character) => this.members.add(character));
+    }
+  }
+
+  add(character) {
+    this.members.add(character);
+  }
+
+  addAll(...characters) {
+    characters.forEach((character) => this.members.add(character));
+  }
+
+  has(character) {
+    return this.members.has(character);
+  }
+
+  delete(character) {
+    this.members.delete(character);
+  }
+
+  clear() {
+    this.members.clear();
+  }
+
+  get characters() {
+    return Array.from(this.members);
   }
 }

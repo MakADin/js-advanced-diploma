@@ -37,6 +37,12 @@ export default class GameController {
     this.onNewGame();
   }
 
+  get currentTheme() {
+    const themeKey =
+      this.levelThemes[(this.currentLevel - 1) % this.levelThemes.length];
+    return themes[themeKey];
+  }
+
   onNewGame() {
     const previousMaxScore = this.gameState ? this.gameState.maxScores : 0;
     this.gameState = new GameState();
@@ -47,9 +53,7 @@ export default class GameController {
 
   onSaveGame() {
     const stateObject = GameState.pack(this);
-
     this.stateService.save(stateObject);
-
     GamePlay.showMessage("Игра успешно сохранена!");
   }
 
@@ -62,62 +66,24 @@ export default class GameController {
         return;
       }
 
-      const loadedState = GameState.from(rawState);
+      this.gameState = GameState.from(rawState, PositionedCharacter);
+      this.currentLevel = this.gameState.currentLevel;
+      this.positionedCharacters = this.gameState.positionedCharacters;
 
-      // 3. Восстанавливаем простые свойства в контроллере
-      this.currentLevel = loadedState.currentLevel;
-      this.gameState.turn = loadedState.turn;
-      this.gameState.selectedCellIndex = loadedState.selectedCellIndex;
-      this.gameState.scores = loadedState.scores;
-      this.gameState.maxScores = loadedState.maxScores;
-
-      this.positionedCharacters = loadedState.positionedCharacters.map(
-        (charData) => {
-          const character = charData.character;
-          let restoredChar;
-
-          if (character.type === "bowman")
-            restoredChar = new Bowman(character.level);
-          else if (character.type === "swordsman")
-            restoredChar = new Swordsman(character.level);
-          else if (character.type === "magician")
-            restoredChar = new Magician(character.level);
-          else if (character.type === "vampire")
-            restoredChar = new Vampire(character.level);
-          else if (character.type === "undead")
-            restoredChar = new Undead(character.level);
-          else if (character.type === "daemon")
-            restoredChar = new Daemon(character.level);
-
-          restoredChar.health = character.health;
-          restoredChar.attack = character.attack;
-          restoredChar.defence = character.defence;
-
-          return new PositionedCharacter(restoredChar, charData.position);
-        },
-      );
-
-      const themeKey =
-        this.levelThemes[(this.currentLevel - 1) % this.levelThemes.length];
-      this.gamePlay.drawUi(themes[themeKey]);
+      this.gamePlay.drawUi(this.currentTheme);
       this.gamePlay.redrawPositions(this.positionedCharacters);
-
-      if (this.gameState.selectedCellIndex !== null) {
-        this.gamePlay.selectCell(this.gameState.selectedCellIndex);
-      }
 
       GamePlay.showMessage("Игра успешно загружена!");
     } catch (error) {
       GamePlay.showError(
-        "Не удалось загрузить игру: файл сохранения поврежден!",
+        "Не удалость загрузить игру. Файл сохранения поврежден!",
       );
+      console.log(error);
     }
   }
 
   startLevel() {
-    const themeKey =
-      this.levelThemes[(this.currentLevel - 1) % this.levelThemes.length];
-    this.gamePlay.drawUi(themes[themeKey]);
+    this.gamePlay.drawUi(this.currentTheme);
 
     const playerPositiones = getStartPositiones(
       "player",
@@ -128,24 +94,34 @@ export default class GameController {
       this.gamePlay.boardSize,
     );
 
+    this.gameState.userTeam.clear();
+    this.gameState.botTeam.clear();
+
     if (this.currentLevel === 1) {
       this.positionedCharacters = [];
-      const playerTeam = generateTeam([Bowman, Swordsman, Magician], 1, 3);
-      this.spawnTeam(playerTeam.characters, playerPositiones);
+      const generatedPlayerTeam = generateTeam(
+        [Bowman, Swordsman, Magician],
+        1,
+        3,
+      );
+      this.gameState.userTeam.addAll(...generatedPlayerTeam.characters);
+      this.spawnTeam(this.gameState.userTeam.characters, playerPositiones);
     } else {
       this.positionedCharacters.forEach((positionedHero) => {
         positionedHero.character.levelUp();
+        this.gameState.userTeam.add(positionedHero.character);
         const randomIndex = Math.floor(Math.random() * playerPositiones.length);
         positionedHero.position = playerPositiones.splice(randomIndex, 1)[0];
       });
     }
 
-    const enemyTeam = generateTeam(
+    const generatedEnemyTeam = generateTeam(
       [Daemon, Undead, Vampire],
       this.currentLevel,
       3,
     );
-    this.spawnTeam(enemyTeam.characters, enemyPositiones);
+    this.gameState.botTeam.addAll(...generatedEnemyTeam.characters);
+    this.spawnTeam(this.gameState.botTeam.characters, enemyPositiones);
 
     this.gameState.selectedCellIndex = null;
     this.gameState.turn = "player";
@@ -234,26 +210,23 @@ export default class GameController {
             this.gamePlay.boardSize,
           )
         ) {
-          const damage = Math.max(
-            attacker.attack - target.defence,
-            attacker.attack * 0.1,
-          );
-          const roundedDamage = Math.round(damage);
+          const roundedDamage = calculateDamage(attacker, target);
 
           await this.gamePlay.showDamage(index, roundedDamage);
 
           target.health -= roundedDamage;
 
           if (target.health <= 0) {
+            this.gameState.botTeam.delete(target);
             this.positionedCharacters = this.positionedCharacters.filter(
               (p) => p.position !== index,
             );
           }
 
-          const enemyTeam = this.positionedCharacters.filter(
-            (p) => !this.isPlayerHero(p.character),
-          );
-          if (enemyTeam.length === 0) {
+          // const enemyTeam = this.positionedCharacters.filter(
+          //   (p) => !this.isPlayerHero(p.character),
+          // );
+          if (this.gameState.botTeam.characters.length === 0) {
             this.gamePlay.deselectCell(fromIndex);
             this.nextLevel();
             return;
@@ -327,11 +300,9 @@ export default class GameController {
         this.positionedCharacters = this.positionedCharacters.filter(
           (p) => p.position !== target.position,
         );
+        this.gameState.userTeam.delete(target.character);
 
-        const updatedPlayerTeam = this.positionedCharacters.filter((p) =>
-          this.isPlayerHero(p.character),
-        );
-        if (updatedPlayerTeam === 0) {
+        if (this.gameState.userTeam.characters.length === 0) {
           GamePlay.showMessage(
             `Игра окончена! Ваша команда полностью уничтожена. Очков набрано: ${this.gameState.scores}`,
           );
@@ -422,11 +393,6 @@ export default class GameController {
   };
 
   isPlayerHero(character) {
-    return (
-      character &&
-      (character instanceof Bowman ||
-        character instanceof Swordsman ||
-        character instanceof Magician)
-    );
+    return this.gameState.userTeam.has(character);
   }
 }
