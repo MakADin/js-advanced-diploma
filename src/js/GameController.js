@@ -1,12 +1,6 @@
 import themes from "./themes";
 import cursors from "./cursors";
 import PositionedCharacter from "./PositionedCharacter";
-import Bowman from "./characters/Bowman";
-import Magician from "./characters/Magician";
-import Swordsman from "./characters/Swordsman";
-import Daemon from "./characters/Daemon";
-import Undead from "./characters/Undead";
-import Vampire from "./characters/Vampire";
 import { generateTeam } from "./generators";
 import GameState from "./GameState";
 import GamePlay from "./GamePlay";
@@ -99,8 +93,7 @@ export default class GameController {
 
     if (this.currentLevel === 1) {
       this.positionedCharacters = [];
-      const generatedPlayerTeam = generateTeam(
-        [Bowman, Swordsman, Magician],
+      const generatedPlayerTeam = generateTeam(GameState.playerTypes,
         1,
         3,
       );
@@ -116,7 +109,7 @@ export default class GameController {
     }
 
     const generatedEnemyTeam = generateTeam(
-      [Daemon, Undead, Vampire],
+      GameState.enemyTypes,
       this.currentLevel,
       3,
     );

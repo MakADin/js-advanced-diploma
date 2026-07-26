@@ -19,6 +19,9 @@ export default class GameState {
     this.botTeam = new Team();
   }
 
+  static playerTypes = [Bowman, Swordsman, Magician];
+  static enemyTypes = [Daemon, Undead, Vampire];
+
   static pack(controller) {
     const state = new GameState();
     state.turn = controller.gameState.turn;
